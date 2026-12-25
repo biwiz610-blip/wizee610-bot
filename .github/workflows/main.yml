@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: wizee610-bot-state
+  cancel-in-progress: false
+
 jobs:
   scan-markets:
     runs-on: ubuntu-latest
@@ -44,7 +48,7 @@ jobs:
             git config --local user.email "bot@wizee610.local"
             git config --local user.name "Wizee610 Cloud Bot"
             git add state.json
-            git diff --quiet && git diff --staged --quiet || (git commit -m "Update trade state" && git push)
+            git diff --quiet && git diff --staged --quiet || (git commit -m "Update trade state" && git pull --rebase && git push)
           else
             echo "state.json not found - check bot.py logs above"
             exit 1
