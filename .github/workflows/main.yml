@@ -21,11 +21,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install uv & dependencies (5 seconds)
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (5 seconds)
         run: |
-          curl -LsSf https://astral.sh | sh
-          ~/.local/bin/uv venv
-          ~/.local/bin/uv pip install yfinance pandas numpy requests
+          uv venv
+          uv pip install yfinance pandas numpy requests
 
       - name: Run Wizee610 Multi-Pair Bot (5m & 15m)
         env:
@@ -44,6 +48,6 @@ jobs:
             git add state.json
             git diff --quiet && git diff --staged --quiet || (git commit -m "Update trade state" && git push)
           else
-            echo "state.json not found"
+            echo "state.json not found - check bot.py logs above"
             exit 1
           fi
