@@ -56,9 +56,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -96,9 +96,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -136,9 +136,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -176,9 +176,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -216,9 +216,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -256,9 +256,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -296,9 +296,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -336,9 +336,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1000,
-      "bars_since_arm": 1000,
-      "last_processed_ts": "2026-12-25T01:45:00+00:00"
+      "bars_since_entry": 1001,
+      "bars_since_arm": 1001,
+      "last_processed_ts": "2026-12-25T01:50:00+00:00"
     },
     "15m": {
       "pos": 0,
