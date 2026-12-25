@@ -56,9 +56,9 @@
       "last_sig": 1,
       "armed": 1,
       "re_used": false,
-      "bars_since_entry": 2,
-      "bars_since_arm": 0,
-      "last_processed_ts": "2026-12-25T22:50:00+00:00"
+      "bars_since_entry": 3,
+      "bars_since_arm": 1,
+      "last_processed_ts": "2026-12-25T23:15:00+00:00"
     },
     "15m": {
       "pos": 1,
@@ -75,9 +75,9 @@
       "last_sig": 1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 0,
-      "bars_since_arm": 1032,
-      "last_processed_ts": "2026-12-25T22:30:00+00:00"
+      "bars_since_entry": 1,
+      "bars_since_arm": 1033,
+      "last_processed_ts": "2026-12-25T23:00:00+00:00"
     }
   },
   "EURUSD": {
@@ -256,9 +256,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1034,
-      "bars_since_arm": 1034,
-      "last_processed_ts": "2026-12-25T22:30:00+00:00"
+      "bars_since_entry": 1035,
+      "bars_since_arm": 1035,
+      "last_processed_ts": "2026-12-25T23:15:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -275,9 +275,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1032,
-      "bars_since_arm": 1032,
-      "last_processed_ts": "2026-12-25T22:30:00+00:00"
+      "bars_since_entry": 1033,
+      "bars_since_arm": 1033,
+      "last_processed_ts": "2026-12-25T23:00:00+00:00"
     }
   },
   "USDCAD": {
@@ -296,9 +296,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1025,
-      "bars_since_arm": 1025,
-      "last_processed_ts": "2026-12-25T22:00:00+00:00"
+      "bars_since_entry": 1026,
+      "bars_since_arm": 1026,
+      "last_processed_ts": "2026-12-25T23:00:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -315,9 +315,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1023,
-      "bars_since_arm": 1023,
-      "last_processed_ts": "2026-12-25T22:00:00+00:00"
+      "bars_since_entry": 1024,
+      "bars_since_arm": 1024,
+      "last_processed_ts": "2026-12-25T23:00:00+00:00"
     }
   },
   "NZDUSD": {
