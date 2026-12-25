@@ -56,9 +56,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1028,
-      "bars_since_arm": 1028,
-      "last_processed_ts": "2026-12-25T19:35:00+00:00"
+      "bars_since_entry": 1029,
+      "bars_since_arm": 1029,
+      "last_processed_ts": "2026-12-25T20:10:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -75,9 +75,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 23,
-      "bars_since_arm": 1026,
-      "last_processed_ts": "2026-12-25T19:15:00+00:00"
+      "bars_since_entry": 24,
+      "bars_since_arm": 1027,
+      "last_processed_ts": "2026-12-25T20:00:00+00:00"
     }
   },
   "EURUSD": {
@@ -256,9 +256,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1028,
-      "bars_since_arm": 1028,
-      "last_processed_ts": "2026-12-25T19:30:00+00:00"
+      "bars_since_entry": 1029,
+      "bars_since_arm": 1029,
+      "last_processed_ts": "2026-12-25T20:10:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -275,9 +275,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1026,
-      "bars_since_arm": 1026,
-      "last_processed_ts": "2026-12-25T19:15:00+00:00"
+      "bars_since_entry": 1027,
+      "bars_since_arm": 1027,
+      "last_processed_ts": "2026-12-25T20:00:00+00:00"
     }
   },
   "USDCAD": {
@@ -296,9 +296,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1022,
-      "bars_since_arm": 1022,
-      "last_processed_ts": "2026-12-25T19:00:00+00:00"
+      "bars_since_entry": 1023,
+      "bars_since_arm": 1023,
+      "last_processed_ts": "2026-12-25T20:00:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -315,9 +315,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1020,
-      "bars_since_arm": 1020,
-      "last_processed_ts": "2026-12-25T19:00:00+00:00"
+      "bars_since_entry": 1021,
+      "bars_since_arm": 1021,
+      "last_processed_ts": "2026-12-25T20:00:00+00:00"
     }
   },
   "NZDUSD": {
@@ -336,9 +336,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1021,
-      "bars_since_arm": 1021,
-      "last_processed_ts": "2026-12-25T18:30:00+00:00"
+      "bars_since_entry": 1022,
+      "bars_since_arm": 1022,
+      "last_processed_ts": "2026-12-25T20:10:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -355,9 +355,9 @@
       "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1021,
-      "bars_since_arm": 1021,
-      "last_processed_ts": "2026-12-25T18:30:00+00:00"
+      "bars_since_entry": 1022,
+      "bars_since_arm": 1022,
+      "last_processed_ts": "2026-12-25T20:00:00+00:00"
     }
   }
 }
