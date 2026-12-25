@@ -16,209 +16,34 @@ permissions:
 jobs:
   scan-markets:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install yfinance pandas numpy requests
-
-      - name: Build clean bot.py if missing or broken
+      - name: Install uv & dependencies (5 seconds)
         run: |
-          python - << 'EOF'
-          import base64
-          code = """
-          import os, json, math, requests
-          import pandas as pd
-          import numpy as np
-          import yfinance as yf
-          from datetime import datetime, timezone
-          from zoneinfo import ZoneInfo
+          curl -LsSf https://astral.sh | sh
+          ~/.local/bin/uv venv
+          ~/.local/bin/uv pip install yfinance pandas numpy requests
 
-          BALANCE = float(os.getenv("BALANCE", "1000.0"))
-          RISK_PCT = float(os.getenv("RISK_PCT", "1.0"))
-          TG_TOKEN = os.getenv("TG_TOKEN", "")
-          TG_CHAT_ID = os.getenv("TG_CHAT_ID", "-5037599791")
-          FORCE_PING = os.getenv("FORCE_PING", "false").lower() == "true"
-          STATE_FILE = "state.json"
+      - name: Run Wizee610 Multi-Pair Bot (5m & 15m)
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          FORCE_PING: ${{ github.event.inputs.test_ping || 'false' }}
+          BALANCE: "1000"
+          RISK_PCT: "1.0"
+        run: .venv/bin/python bot.py
 
-          PAIRS = [
-              {"yf": "GC=F",     "name": "XAUUSD", "type": "gold",   "mintick": 0.01,    "contract": 100.0},
-              {"yf": "BTC-USD",  "name": "BTCUSD", "type": "crypto", "mintick": 0.01,    "contract": 1.0},
-              {"yf": "EURUSD=X", "name": "EURUSD", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
-              {"yf": "GBPUSD=X", "name": "GBPUSD", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
-              {"yf": "USDJPY=X", "name": "USDJPY", "type": "forex",  "mintick": 0.001,   "contract": 100000.0},
-              {"yf": "USDCHF=X", "name": "USDCHF", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
-              {"yf": "AUDUSD=X", "name": "AUDUSD", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
-              {"yf": "USDCAD=X", "name": "USDCAD", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
-              {"yf": "NZDUSD=X", "name": "NZDUSD", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
-          ]
-
-          MODE = "Trend flip"
-          ONE_PER_TREND = True
-          GAP_SKIP = True
-          ATR_LEN = 10
-          SWEEP_LEN = 5
-          MS_LEN = 3
-          EMA_LEN = 50
-          DELTA_LEN = 5
-          VOL_LEN = 20
-          DBL_TOL = 0.3
-          DBL_LIFE = 30
-          HUGE_MULT = 2.0
-          SL_BUF = 0.15
-          MIN_RISK = 0.5
-          MAX_RISK = 3.0
-          USE_BE = True
-          REV_EXIT = True
-          USE_TRAIL_SL = True
-          TRAIL_MULT = 2.0
-          USE_RE = True
-          PB_LEN = 20
-          USE_SR = True
-          SR_LEN = 10
-          SR_DIST = 1.0
-          USE_LOCK = True
-
-          def send_telegram(text):
-              if not TG_TOKEN or not TG_CHAT_ID:
-                  print("Missing TG_TOKEN or TG_CHAT_ID")
-                  return
-              url = f"https://telegram.org{TG_TOKEN}/sendMessage"
-              try:
-                  r = requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text}, timeout=15)
-                  r.raise_for_status()
-                  print("Telegram alert sent!")
-              except Exception as e:
-                  print(f"Telegram error: {e}")
-
-          def round_mintick(val, mintick):
-              return round(round(val / mintick) * mintick, 6)
-
-          def fmt_px(val, mintick):
-              decimals = max(0, -int(math.floor(math.log10(mintick)))) if mintick < 1 else 2
-              return f"{val:.{decimals}f}"
-
-          def calc_lots(dist, contract, pair_name, close_px):
-              if dist <= 0:
-                  return "-"
-              fx = (1.0 / close_px) if (pair_name.startswith("USD") and close_px > 0) else 1.0
-              raw = (BALANCE * (RISK_PCT / 100.0)) / (dist * contract * fx)
-              lots = math.floor(raw * 100) / 100
-              return "Below 0.01, skip" if lots < 0.01 else f"{lots:.2f}"
-
-          def compute_rma(series, length):
-              return series.ewm(alpha=1.0 / length, adjust=False).mean()
-
-          def compute_atr(df, length):
-              pc = df["Close"].shift(1)
-              tr = pd.concat([df["High"] - df["Low"], (df["High"] - pc).abs(), (df["Low"] - pc).abs()], axis=1).max(axis=1)
-              return compute_rma(tr, length)
-
-          def compute_adx(df, length=14):
-              up = df["High"].diff()
-              dn = -df["Low"].diff()
-              pdm = np.where((up > dn) & (up > 0), up, 0.0)
-              mdm = np.where((dn > up) & (dn > 0), dn, 0.0)
-              atr = compute_atr(df, length)
-              pdi = 100 * compute_rma(pd.Series(pdm, index=df.index), length) / atr
-              mdi = 100 * compute_rma(pd.Series(mdm, index=df.index), length) / atr
-              dx = 100 * (pdi - mdi).abs() / (pdi + mdi).replace(0, np.nan)
-              return compute_rma(dx.fillna(0), length)
-
-          def compute_ratchet_trail(df, length, mult):
-              atr = compute_atr(df, length).values
-              high, low, close = df["High"].values, df["Low"].values, df["Close"].values
-              hl2 = (high + low) / 2.0
-              n = len(df)
-              t_line, t_dir = np.full(n, np.nan), np.ones(n, dtype=int)
-              up, dn, direction = np.nan, np.nan, 1
-              for i in range(n):
-                  if np.isnan(atr[i]):
-                      continue
-                  u = hl2[i] - mult * atr[i]
-                  d = hl2[i] + mult * atr[i]
-                  if i > 0 and not np.isnan(up) and close[i - 1] > up:
-                      u = max(u, up)
-                  if i > 0 and not np.isnan(dn) and close[i - 1] < dn:
-                      d = min(d, dn)
-                  if direction == 1 and close[i] < u:
-                      direction = -1
-                  elif direction == -1 and close[i] > d:
-                      direction = 1
-                  up, dn = u, d
-                  t_line[i] = u if direction == 1 else d
-                  t_dir[i] = direction
-              return pd.Series(t_line, index=df.index), pd.Series(t_dir, index=df.index)
-
-          def fetch_candles(yf_symbol, tf_minutes):
-              try:
-                  p = "5d" if tf_minutes == 5 else ("10d" if tf_minutes == 15 else ("30d" if tf_minutes == 60 else "60d"))
-                  iv = "5m" if tf_minutes == 5 else ("15m" if tf_minutes == 15 else "60m")
-                  df = yf.download(yf_symbol, period=p, interval=iv, progress=False)
-              except Exception as e:
-                  print(f"[{yf_symbol} {tf_minutes}m] Error: {e}")
-                  return pd.DataFrame()
-              if df is None or df.empty:
-                  return pd.DataFrame()
-              if isinstance(df.columns, pd.MultiIndex):
-                  df.columns = df.columns.get_level_values(0)
-              df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-              df.index = df.index.tz_localize("UTC") if df.index.tz is None else df.index.tz_convert("UTC")
-              if len(df) > 1 and (datetime.now(timezone.utc) - df.index[-1]).total_seconds() < tf_minutes * 60:
-                  df = df.iloc[:-1]
-              if tf_minutes == 240 and not df.empty:
-                  df = df.resample("4h").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
-              return df
-
-          def resample_htf(df, rule):
-              return df.resample(rule).agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
-
-          def evaluate_pair_timeframe(pair, tf_label, tf_min, state):
-              yf_sym, disp_name, asset_type, mintick, contract = pair["yf"], pair["name"], pair["type"], pair["mintick"], pair["contract"]
-              is5 = (tf_min == 5)
-              min_score = 4 if is5 else 3
-              cooldown = 6 if is5 else 3
-              atr_mult = 3.0 if is5 else 2.5
-              adx_min, max_dist = 20.0, 2.5
-              rr1, rr2, rr3 = 1.0, 1.5, 2.5
-              htf_rule = "20min" if is5 else "60min"
-              lock_min = 60 if is5 else 240
-              use_sess = (asset_type != "crypto")
-
-              df = fetch_candles(yf_sym, tf_min)
-              if len(df) < 120:
-                  print(f"[{disp_name} {tf_label}] Not enough candles ({len(df)}).")
-                  return state
-
-              df["atr14"] = compute_atr(df, 14)
-              df["ema"] = df["Close"].ewm(span=EMA_LEN, adjust=False).mean()
-              df["pb_ema"] = df["Close"].ewm(span=PB_LEN, adjust=False).mean()
-              df["adx"] = compute_adx(df, 14)
-              df["tLine"], df["tDir"] = compute_ratchet_trail(df, ATR_LEN, atr_mult)
-
-              df_htf = resample_htf(df, htf_rule)
-              _, h_dir = compute_ratchet_trail(df_htf, ATR_LEN, atr_mult)
-              df_htf["hDir_shifted"] = h_dir.shift(1)
-              df["hDir"] = df_htf["hDir_shifted"].reindex(df.index, method="ffill")
-
-              df_lock = fetch_candles(yf_sym, lock_min)
-              if not df_lock.empty:
-                  _, l_dir = compute_ratchet_trail(df_lock, ATR_LEN, atr_mult)
-                  df_lock["lDir_shifted"] = l_dir.shift(1)
-                  df["lockDir"] = df_lock["lDir_shifted"].reindex(df.index, method="ffill")
-              else:
-                  df["lockDir"] = 0
-
-              rng = (df["High"] - df["Low"]).replace(0, np.nan)
-              clv = (((df["Close"] - df["Low"]) - (df["High"] - df["Close"])) / rng).fillna(0.0)
-              vol = df["Volume"].fillna(0.0)
-              eff_vol = np.where(vol > 0, vol, 1.0)
-              df["delta"] = pd.Series(clv * eff_vol, index=df.index).ewm(span=DELTA_LEN, adjust=False).mean()
-              df["volAvg"] = vol.rolling(VOL_LEN).mean()
-
+      - name: Save Trade State (state.json)
+        run: |
+          if [ -f state.json ]; then
+            git config --local user.email "bot@wizee610.local"
+            git config --local user.name "Wizee610 Cloud Bot"
+            git add state.json
+            git diff --quiet && git diff --staged --quiet || (git commit -m "Update trade state" && git push)
+          else
+            echo "state.json not found"
+            exit 1
+          fi
