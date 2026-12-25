@@ -38,7 +38,7 @@ PAIRS = [
 # ==========================================
 # PINE SCRIPT v6 STRATEGY PARAMETERS
 # ==========================================
-MODE = "Trend flip"          # "Both", "Trend flip", "Liquidity sweep"
+MODE = "Trend flip"
 ONE_PER_TREND = True
 GAP_SKIP = True
 ATR_LEN = 10
@@ -73,7 +73,8 @@ def send_telegram(text: str):
     if not TG_TOKEN or not TG_CHAT_ID:
         print(f"[TELEGRAM DRY RUN]\n{text}\n")
         return
-    url = f"https://telegram.org{TG_TOKEN}/sendMessage"
+    api_base = "https://telegram.org"
+    url = f"{api_base}{TG_TOKEN}/sendMessage"
     payload = {"chat_id": TG_CHAT_ID, "text": text}
     try:
         r = requests.post(url, json=payload, timeout=15)
@@ -95,7 +96,6 @@ def fmt_px(val: float, mintick: float) -> str:
 def calc_lots(dist: float, contract: float, pair_name: str, close_px: float) -> str:
     if dist <= 0:
         return "-"
-    # Approximate USD quote conversion for XXX/USD vs USD/XXX pairs
     fx_to_usd = 1.0
     if pair_name.startswith("USD") and close_px > 0:
         fx_to_usd = 1.0 / close_px
@@ -197,7 +197,6 @@ def fetch_candles(yf_symbol: str, tf_minutes: int) -> pd.DataFrame:
     else:
         df.index = df.index.tz_convert("UTC")
 
-    # Drop currently forming (unconfirmed) bar
     now_utc = datetime.now(timezone.utc)
     if len(df) > 1:
         last_ts = df.index[-1]
@@ -236,7 +235,6 @@ def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict)
     mintick = pair["mintick"]
     contract = pair["contract"]
 
-    # Intraday Preset Overrides (5m vs 15m)
     is5 = (tf_min == 5)
     min_score = 4 if is5 else 3
     cooldown = 6 if is5 else 3
@@ -253,20 +251,17 @@ def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict)
         print(f"[{disp_name} {tf_label}] Not enough candles ({len(df)}).")
         return state
 
-    # Indicators
     df["atr14"] = compute_atr(df, 14)
     df["ema"] = df["Close"].ewm(span=EMA_LEN, adjust=False).mean()
     df["pb_ema"] = df["Close"].ewm(span=PB_LEN, adjust=False).mean()
     df["adx"] = compute_adx(df, 14)
     df["tLine"], df["tDir"] = compute_ratchet_trail(df, ATR_LEN, atr_mult)
 
-    # Non-repainting HTF Trail (4x chart)
     df_htf = resample_htf(df, htf_rule)
     _, h_dir = compute_ratchet_trail(df_htf, ATR_LEN, atr_mult)
     df_htf["hDir_shifted"] = h_dir.shift(1)
     df["hDir"] = df_htf["hDir_shifted"].reindex(df.index, method="ffill")
 
-    # Non-repainting Lock TF Trail (60m for 5m, 240m for 15m)
     df_lock = fetch_candles(yf_sym, lock_min)
     if not df_lock.empty:
         _, l_dir = compute_ratchet_trail(df_lock, ATR_LEN, atr_mult)
@@ -275,7 +270,6 @@ def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict)
     else:
         df["lockDir"] = 0
 
-    # Delta & Volume
     rng = (df["High"] - df["Low"]).replace(0, np.nan)
     clv = (((df["Close"] - df["Low"]) - (df["High"] - df["Close"])) / rng).fillna(0.0)
     vol = df["Volume"].fillna(0.0)
@@ -294,3 +288,13 @@ def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict)
     lows = df["Low"].values
     opens = df["Open"].values
     closes = df["Close"].values
+    atrs = df["atr14"].values
+    emas = df["ema"].values
+    pb_emas = df["pb_ema"].values
+    adxs = df["adx"].values
+    t_lines = df["tLine"].values
+    t_dirs = df["tDir"].values
+    h_dirs = df["hDir"].values
+    lock_dirs = df["lockDir"].values
+    deltas = df["delta"].values
+    vols = vol.values
