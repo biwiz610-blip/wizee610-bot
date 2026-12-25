@@ -53,30 +53,24 @@ SR_LEN = 10
 SR_DIST = 1.0
 USE_LOCK = True
 
-
 def send_telegram(text: str):
     if not TG_TOKEN or not TG_CHAT_ID:
-        print(f"[TELEGRAM DRY RUN]\n{text}\n")
+        print("Missing TG_TOKEN or TG_CHAT_ID")
         return
-    base = "https://telegram.org" + "bot"
-    url = base + TG_TOKEN + "/sendMessage"
-    payload = {"chat_id": TG_CHAT_ID, "text": text}
+    url = "https://" + "api.telegram.org/bot" + TG_TOKEN + "/sendMessage"
     try:
-        r = requests.post(url, json=payload, timeout=15)
+        r = requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text}, timeout=15)
         r.raise_for_status()
-        print("Telegram alert sent successfully.")
+        print("Telegram alert sent!")
     except Exception as e:
-        print(f"Telegram error: {e}")
-
+        print("Telegram error:", e)
 
 def round_mintick(val: float, mintick: float) -> float:
     return round(round(val / mintick) * mintick, 6)
 
-
 def fmt_px(val: float, mintick: float) -> str:
     decimals = max(0, -int(math.floor(math.log10(mintick)))) if mintick < 1 else 2
     return f"{val:.{decimals}f}"
-
 
 def calc_lots(dist: float, contract: float, pair_name: str, close_px: float) -> str:
     if dist <= 0:
@@ -86,10 +80,8 @@ def calc_lots(dist: float, contract: float, pair_name: str, close_px: float) -> 
     lots = math.floor(raw * 100) / 100
     return "Below 0.01, skip" if lots < 0.01 else f"{lots:.2f}"
 
-
 def compute_rma(series: pd.Series, length: int) -> pd.Series:
     return series.ewm(alpha=1.0 / length, adjust=False).mean()
-
 
 def compute_atr(df: pd.DataFrame, length: int) -> pd.Series:
     prev_close = df["Close"].shift(1)
@@ -99,7 +91,6 @@ def compute_atr(df: pd.DataFrame, length: int) -> pd.Series:
         (df["Low"] - prev_close).abs()
     ], axis=1).max(axis=1)
     return compute_rma(tr, length)
-
 
 def compute_adx(df: pd.DataFrame, length: int = 14) -> pd.Series:
     up = df["High"].diff()
@@ -112,18 +103,13 @@ def compute_adx(df: pd.DataFrame, length: int = 14) -> pd.Series:
     dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
     return compute_rma(dx.fillna(0), length)
 
-
 def compute_ratchet_trail(df: pd.DataFrame, length: int, mult: float):
     atr = compute_atr(df, length).values
-    high = df["High"].values
-    low = df["Low"].values
-    close = df["Close"].values
+    high, low, close = df["High"].values, df["Low"].values, df["Close"].values
     hl2 = (high + low) / 2.0
     n = len(df)
-    t_line = np.full(n, np.nan)
-    t_dir = np.ones(n, dtype=int)
+    t_line, t_dir = np.full(n, np.nan), np.ones(n, dtype=int)
     up, dn, direction = np.nan, np.nan, 1
-
     for i in range(n):
         if np.isnan(atr[i]):
             continue
@@ -140,156 +126,27 @@ def compute_ratchet_trail(df: pd.DataFrame, length: int, mult: float):
         up, dn = u, d
         t_line[i] = u if direction == 1 else d
         t_dir[i] = direction
-
     return pd.Series(t_line, index=df.index), pd.Series(t_dir, index=df.index)
-
 
 def fetch_candles(yf_symbol: str, tf_minutes: int) -> pd.DataFrame:
     try:
-        if tf_minutes == 5:
-            df = yf.download(yf_symbol, period="5d", interval="5m", progress=False)
-        elif tf_minutes == 15:
-            df = yf.download(yf_symbol, period="10d", interval="15m", progress=False)
-        elif tf_minutes == 60:
-            df = yf.download(yf_symbol, period="30d", interval="60m", progress=False)
-        else:
-            df = yf.download(yf_symbol, period="60d", interval="60m", progress=False)
+        p = "5d" if tf_minutes == 5 else ("10d" if tf_minutes == 15 else ("30d" if tf_minutes == 60 else "60d"))
+        iv = "5m" if tf_minutes == 5 else ("15m" if tf_minutes == 15 else "60m")
+        df = yf.download(yf_symbol, period=p, interval=iv, progress=False)
     except Exception as e:
-        print(f"[{yf_symbol} {tf_minutes}m] Download error: {e}")
+        print(f"[{yf_symbol} {tf_minutes}m] Download error:", e)
         return pd.DataFrame()
-
     if df is None or df.empty:
         return pd.DataFrame()
-
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
-
     df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-    if df.index.tz is None:
-        df.index = df.index.tz_localize("UTC")
-    else:
-        df.index = df.index.tz_convert("UTC")
-
-    now_utc = datetime.now(timezone.utc)
-    if len(df) > 1:
-        if (now_utc - df.index[-1]).total_seconds() < tf_minutes * 60:
-            df = df.iloc[:-1]
-
+    df.index = df.index.tz_localize("UTC") if df.index.tz is None else df.index.tz_convert("UTC")
+    if len(df) > 1 and (datetime.now(timezone.utc) - df.index[-1]).total_seconds() < tf_minutes * 60:
+        df = df.iloc[:-1]
     if tf_minutes == 240 and not df.empty:
-        df = df.resample("4h").agg({
-            "Open": "first",
-            "High": "max",
-            "Low": "min",
-            "Close": "last",
-            "Volume": "sum"
-        }).dropna()
-
+        df = df.resample("4h").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
     return df
 
-
 def resample_htf(df: pd.DataFrame, rule: str) -> pd.DataFrame:
-    return df.resample(rule).agg({
-        "Open": "first",
-        "High": "max",
-        "Low": "min",
-        "Close": "last",
-        "Volume": "sum"
-    }).dropna()
-
-
-def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict) -> dict:
-    yf_sym = pair["yf"]
-    disp_name = pair["name"]
-    asset_type = pair["type"]
-    mintick = pair["mintick"]
-    contract = pair["contract"]
-
-    is5 = (tf_min == 5)
-    min_score = 4 if is5 else 3
-    cooldown = 6 if is5 else 3
-    atr_mult = 3.0 if is5 else 2.5
-    adx_min = 20.0
-    max_dist = 2.5
-    rr1, rr2, rr3 = 1.0, 1.5, 2.5
-    htf_rule = "20min" if is5 else "60min"
-    lock_min = 60 if is5 else 240
-    use_sess = (asset_type != "crypto")
-
-    df = fetch_candles(yf_sym, tf_min)
-    if len(df) < 120:
-        print(f"[{disp_name} {tf_label}] Not enough candles ({len(df)}).")
-        return state
-
-    df["atr14"] = compute_atr(df, 14)
-    df["ema"] = df["Close"].ewm(span=EMA_LEN, adjust=False).mean()
-    df["pb_ema"] = df["Close"].ewm(span=PB_LEN, adjust=False).mean()
-    df["adx"] = compute_adx(df, 14)
-    df["tLine"], df["tDir"] = compute_ratchet_trail(df, ATR_LEN, atr_mult)
-
-    df_htf = resample_htf(df, htf_rule)
-    _, h_dir = compute_ratchet_trail(df_htf, ATR_LEN, atr_mult)
-    df_htf["hDir_shifted"] = h_dir.shift(1)
-    df["hDir"] = df_htf["hDir_shifted"].reindex(df.index, method="ffill")
-
-    df_lock = fetch_candles(yf_sym, lock_min)
-    if not df_lock.empty:
-        _, l_dir = compute_ratchet_trail(df_lock, ATR_LEN, atr_mult)
-        df_lock["lDir_shifted"] = l_dir.shift(1)
-        df["lockDir"] = df_lock["lDir_shifted"].reindex(df.index, method="ffill")
-    else:
-        df["lockDir"] = 0
-
-    rng = (df["High"] - df["Low"]).replace(0, np.nan)
-    clv = (((df["Close"] - df["Low"]) - (df["High"] - df["Close"])) / rng).fillna(0.0)
-    vol = df["Volume"].fillna(0.0)
-    eff_vol = np.where(vol > 0, vol, 1.0)
-    df["delta"] = pd.Series(clv * eff_vol, index=df.index).ewm(span=DELTA_LEN, adjust=False).mean()
-    df["volAvg"] = vol.rolling(VOL_LEN).mean()
-
-    n = len(df)
-    sweep_hi_levels, sweep_lo_levels = [], []
-    sr_hi_levels, sr_lo_levels = [], []
-    last_ph, last_pl, ms_trend = np.nan, np.nan, 0
-    prev_sph, prev_spl = np.nan, np.nan
-    dbl_top_bar, dbl_bot_bar = -999, -999
-
-    highs = df["High"].values
-    lows = df["Low"].values
-    opens = df["Open"].values
-    closes = df["Close"].values
-    atrs = df["atr14"].values
-    emas = df["ema"].values
-    pb_emas = df["pb_ema"].values
-    adxs = df["adx"].values
-    t_lines = df["tLine"].values
-    t_dirs = df["tDir"].values
-    h_dirs = df["hDir"].values
-    lock_dirs = df["lockDir"].values
-    deltas = df["delta"].values
-    vols = vol.values
-    vol_avgs = df["volAvg"].values
-    times = df.index
-
-    pos = state.get("pos", 0)
-    entry = state.get("entry", 0.0)
-    sl = state.get("sl", 0.0)
-    risk = state.get("risk", 0.0)
-    tp1 = state.get("tp1", 0.0)
-    tp2 = state.get("tp2", 0.0)
-    tp3 = state.get("tp3", 0.0)
-    hits = state.get("hits", 0)
-    banked = state.get("banked", 0.0)
-    lots = state.get("lots", "-")
-    sent_sl = state.get("sent_sl", 0.0)
-    last_sig = state.get("last_sig", 0)
-    armed = state.get("armed", 0)
-    re_used = state.get("re_used", False)
-    bars_since_entry = state.get("bars_since_entry", 999)
-    bars_since_arm = state.get("bars_since_arm", 999)
-    last_processed_ts = state.get("last_processed_ts", "")
-
-    start_idx = max(EMA_LEN, VOL_LEN, 20)
-    for i in range(start_idx, n):
-        is_latest_bar = (i == n - 1)
-        bar_ts_str = times[i].isoformat()
-
+    return df.resample(rule).agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
