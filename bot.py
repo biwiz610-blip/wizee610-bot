@@ -344,3 +344,62 @@ def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict)
 
         if want != 0:
             stop_ref = (lows[i] - SL_BUF * atrs[i] if (s_lo and use_sweep) else t_lines[i]) if want == 1 else (highs[i] + SL_BUF * atrs[i] if (s_hi and use_sweep) else t_lines[i])
+            if want * (closes[i] - stop_ref) <= MAX_RISK * atrs[i] and (pos == 0 or (REV_EXIT and want != pos)):
+                entry = closes[i]
+                risk = max(round_mintick(max(want * (closes[i] - stop_ref), MIN_RISK * atrs[i], mintick), mintick), mintick)
+                sl = entry - want * risk
+                tp1, tp2, tp3 = entry + want * risk * rr1, entry + want * risk * rr2, entry + want * risk * rr3
+                pos, hits, banked, bars_since_entry, armed, last_sig = want, 0, 0.0, 0, 0, want
+                lots = calc_lots(risk, contract, disp_name, closes[i])
+                if is_re: re_used = True
+                ev_buy, ev_sell = (want == 1), (want == -1)
+
+        head = f"{disp_name} [{tf_label}]"
+        msgs = []
+        if ev_tp1: msgs.append(f"✅ TP1 hit on {head}\nClose 1/3" + (" and move SL to entry" if USE_BE else ""))
+        if ev_tp2: msgs.append(f"✅ TP2 hit on {head}\nClose another 1/3")
+        if ev_tp3: msgs.append(f"🏆 TP3 hit on {head}\nClose the rest")
+        if ev_sl: msgs.append(f"❌ Stop loss hit on {head}")
+        if ev_be: msgs.append(f"🛡 Protected stop hit on {head}\nTrade closed")
+        if ev_flip: msgs.append(f"🔄 Trend flipped on {head}\nClose the open trade")
+
+        if ev_buy or ev_sell:
+            sc = score_l if ev_buy else score_s
+            side = f"🟢 {'RE-' if is_re else ''}BUY" if ev_buy else f"🔴 {'RE-' if is_re else ''}SELL"
+            msgs.append(f"{side} {head} ({sc}/6)\nTimeframe: {tf_label}\nEntry: {fmt_px(entry, mintick)}\nSL: {fmt_px(sl, mintick)}\nTP1: {fmt_px(tp1, mintick)}\nTP2: {fmt_px(tp2, mintick)}\nTP3: {fmt_px(tp3, mintick)}\nLot size: {lots}")
+            sent_sl = sl
+        elif pos != 0 and hits >= 2 and USE_TRAIL_SL and sl != sent_sl:
+            msgs.append(f"📈 Move SL to {fmt_px(sl, mintick)} on {head}")
+            sent_sl = sl
+
+        if msgs:
+            send_telegram("\n".join(msgs))
+
+        state = {
+            "pos": pos, "entry": float(entry), "sl": float(sl), "risk": float(risk),
+            "tp1": float(tp1), "tp2": float(tp2), "tp3": float(tp3),
+            "hits": hits, "banked": float(banked), "lots": lots, "sent_sl": float(sent_sl),
+            "last_sig": last_sig, "armed": armed, "re_used": re_used,
+            "bars_since_entry": bars_since_entry, "bars_since_arm": bars_since_arm,
+            "last_processed_ts": bar_ts
+        }
+        print(f"[{disp_name} {tf_label}] Processed {bar_ts} | pos={pos} | scoreL={score_l} scoreS={score_s}")
+    return state
+
+def main():
+    full_state = json.load(open(STATE_FILE)) if os.path.exists(STATE_FILE) else {}
+    if not full_state.get("_initialized") or FORCE_PING:
+        names = ", ".join([p["name"] for p in PAIRS])
+        send_telegram(f"🤖 Wizee610 Cloud Bot Online!\nTimeframes: 5m & 15m\nScanning ({len(PAIRS)} pairs): {names}\nAccount: ${BALANCE:,.0f} | Risk: {RISK_PCT}%")
+        full_state["_initialized"] = True
+
+    for pair in PAIRS:
+        k = pair["name"]
+        full_state.setdefault(k, {})
+        for tf_label, tf_min in [("5m", 5), ("15m", 15)]:
+            full_state[k][tf_label] = evaluate_pair_timeframe(pair, tf_label, tf_min, full_state[k].get(tf_label, {}))
+
+    with open(STATE_FILE, "w") as f:
+        json.dump(full_state, f, indent=2)
+
+main()
