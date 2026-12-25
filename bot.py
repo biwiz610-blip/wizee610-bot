@@ -8,21 +8,13 @@ import yfinance as yf
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-# ==========================================
-# ACCOUNT & TELEGRAM SETTINGS
-# ==========================================
 BALANCE = float(os.getenv("BALANCE", "1000.0"))
 RISK_PCT = float(os.getenv("RISK_PCT", "1.0"))
-COST_TICKS = float(os.getenv("COST_TICKS", "0.0"))
-
 TG_TOKEN = os.getenv("TG_TOKEN", "")
 TG_CHAT_ID = os.getenv("TG_CHAT_ID", "-5037599791")
 FORCE_PING = os.getenv("FORCE_PING", "false").lower() == "true"
 STATE_FILE = "state.json"
 
-# ==========================================
-# WATCHLIST: GOLD, BTCUSD & ALL 7 MAJOR FOREX PAIRS
-# ==========================================
 PAIRS = [
     {"yf": "GC=F",     "name": "XAUUSD", "type": "gold",   "mintick": 0.01,    "contract": 100.0},
     {"yf": "BTC-USD",  "name": "BTCUSD", "type": "crypto", "mintick": 0.01,    "contract": 1.0},
@@ -35,9 +27,6 @@ PAIRS = [
     {"yf": "NZDUSD=X", "name": "NZDUSD", "type": "forex",  "mintick": 0.00001, "contract": 100000.0},
 ]
 
-# ==========================================
-# PINE SCRIPT v6 STRATEGY PARAMETERS
-# ==========================================
 MODE = "Trend flip"
 ONE_PER_TREND = True
 GAP_SKIP = True
@@ -50,7 +39,6 @@ VOL_LEN = 20
 DBL_TOL = 0.3
 DBL_LIFE = 30
 HUGE_MULT = 2.0
-
 SL_BUF = 0.15
 MIN_RISK = 0.5
 MAX_RISK = 3.0
@@ -66,15 +54,11 @@ SR_DIST = 1.0
 USE_LOCK = True
 
 
-# ==========================================
-# TELEGRAM & FORMATTING HELPERS
-# ==========================================
 def send_telegram(text: str):
     if not TG_TOKEN or not TG_CHAT_ID:
         print(f"[TELEGRAM DRY RUN]\n{text}\n")
         return
-    api_base = "https://telegram.org"
-    url = f"{api_base}{TG_TOKEN}/sendMessage"
+    url = "https://telegram.org" + TG_TOKEN + "/sendMessage"
     payload = {"chat_id": TG_CHAT_ID, "text": text}
     try:
         r = requests.post(url, json=payload, timeout=15)
@@ -96,17 +80,12 @@ def fmt_px(val: float, mintick: float) -> str:
 def calc_lots(dist: float, contract: float, pair_name: str, close_px: float) -> str:
     if dist <= 0:
         return "-"
-    fx_to_usd = 1.0
-    if pair_name.startswith("USD") and close_px > 0:
-        fx_to_usd = 1.0 / close_px
+    fx_to_usd = (1.0 / close_px) if (pair_name.startswith("USD") and close_px > 0) else 1.0
     raw = (BALANCE * (RISK_PCT / 100.0)) / (dist * contract * fx_to_usd)
     lots = math.floor(raw * 100) / 100
     return "Below 0.01, skip" if lots < 0.01 else f"{lots:.2f}"
 
 
-# ==========================================
-# TECHNICAL INDICATORS
-# ==========================================
 def compute_rma(series: pd.Series, length: int) -> pd.Series:
     return series.ewm(alpha=1.0 / length, adjust=False).mean()
 
@@ -139,14 +118,10 @@ def compute_ratchet_trail(df: pd.DataFrame, length: int, mult: float):
     low = df["Low"].values
     close = df["Close"].values
     hl2 = (high + low) / 2.0
-
     n = len(df)
     t_line = np.full(n, np.nan)
     t_dir = np.ones(n, dtype=int)
-
-    up = np.nan
-    dn = np.nan
-    direction = 1
+    up, dn, direction = np.nan, np.nan, 1
 
     for i in range(n):
         if np.isnan(atr[i]):
@@ -157,14 +132,11 @@ def compute_ratchet_trail(df: pd.DataFrame, length: int, mult: float):
             u = max(u, up)
         if i > 0 and not np.isnan(dn) and close[i - 1] < dn:
             d = min(d, dn)
-
         if direction == 1 and close[i] < u:
             direction = -1
         elif direction == -1 and close[i] > d:
             direction = 1
-
-        up = u
-        dn = d
+        up, dn = u, d
         t_line[i] = u if direction == 1 else d
         t_dir[i] = direction
 
@@ -199,8 +171,7 @@ def fetch_candles(yf_symbol: str, tf_minutes: int) -> pd.DataFrame:
 
     now_utc = datetime.now(timezone.utc)
     if len(df) > 1:
-        last_ts = df.index[-1]
-        if (now_utc - last_ts).total_seconds() < tf_minutes * 60:
+        if (now_utc - df.index[-1]).total_seconds() < tf_minutes * 60:
             df = df.iloc[:-1]
 
     if tf_minutes == 240 and not df.empty:
@@ -225,9 +196,6 @@ def resample_htf(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     }).dropna()
 
 
-# ==========================================
-# CORE STRATEGY EVALUATION
-# ==========================================
 def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict) -> dict:
     yf_sym = pair["yf"]
     disp_name = pair["name"]
@@ -298,3 +266,29 @@ def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict)
     lock_dirs = df["lockDir"].values
     deltas = df["delta"].values
     vols = vol.values
+    vol_avgs = df["volAvg"].values
+    times = df.index
+
+    pos = state.get("pos", 0)
+    entry = state.get("entry", 0.0)
+    sl = state.get("sl", 0.0)
+    risk = state.get("risk", 0.0)
+    tp1 = state.get("tp1", 0.0)
+    tp2 = state.get("tp2", 0.0)
+    tp3 = state.get("tp3", 0.0)
+    hits = state.get("hits", 0)
+    banked = state.get("banked", 0.0)
+    lots = state.get("lots", "-")
+    sent_sl = state.get("sent_sl", 0.0)
+    last_sig = state.get("last_sig", 0)
+    armed = state.get("armed", 0)
+    re_used = state.get("re_used", False)
+    bars_since_entry = state.get("bars_since_entry", 999)
+    bars_since_arm = state.get("bars_since_arm", 999)
+    last_processed_ts = state.get("last_processed_ts", "")
+
+    start_idx = max(EMA_LEN, VOL_LEN, 20)
+    for i in range(start_idx, n):
+        is_latest_bar = (i == n - 1)
+        bar_ts_str = times[i].isoformat()
+
