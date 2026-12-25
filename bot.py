@@ -58,7 +58,8 @@ def send_telegram(text: str):
     if not TG_TOKEN or not TG_CHAT_ID:
         print(f"[TELEGRAM DRY RUN]\n{text}\n")
         return
-    url = "https://telegram.org" + TG_TOKEN + "/sendMessage"
+    base = "https://telegram.org" + "bot"
+    url = base + TG_TOKEN + "/sendMessage"
     payload = {"chat_id": TG_CHAT_ID, "text": text}
     try:
         r = requests.post(url, json=payload, timeout=15)
