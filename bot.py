@@ -52,16 +52,20 @@ USE_SR = True
 SR_LEN = 10
 SR_DIST = 1.0
 USE_LOCK = True
-
 def send_telegram(text: str):
     if not TG_TOKEN or not TG_CHAT_ID:
         print("Missing TG_TOKEN or TG_CHAT_ID")
         return
-    url = "https://" + "api.telegram.org/bot" + TG_TOKEN + "/sendMessage"
+    url = "https://" + "api.telegram.org/bot" + TG_TOKEN.strip() + "/sendMessage"
     try:
-        r = requests.post(url, json={"chat_id": TG_CHAT_ID, "text": text}, timeout=15)
+        r = requests.post(url, json={"chat_id": TG_CHAT_ID.strip(), "text": text}, timeout=15)
+        if not r.ok:
+            print("Telegram API response:", r.text)
         r.raise_for_status()
         print("Telegram alert sent!")
+    except Exception as e:
+        print("Telegram error:", e)
+
     except Exception as e:
         print("Telegram error:", e)
 
