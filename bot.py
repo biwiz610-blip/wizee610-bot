@@ -150,3 +150,197 @@ def fetch_candles(yf_symbol: str, tf_minutes: int) -> pd.DataFrame:
 
 def resample_htf(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     return df.resample(rule).agg({"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna()
+
+def evaluate_pair_timeframe(pair: dict, tf_label: str, tf_min: int, state: dict) -> dict:
+    yf_sym, disp_name, asset_type = pair["yf"], pair["name"], pair["type"]
+    mintick, contract = pair["mintick"], pair["contract"]
+    is5 = (tf_min == 5)
+    min_score, cooldown, atr_mult = (4, 6, 3.0) if is5 else (3, 3, 2.5)
+    adx_min, max_dist = 20.0, 2.5
+    rr1, rr2, rr3 = 1.0, 1.5, 2.5
+    htf_rule = "20min" if is5 else "60min"
+    lock_min = 60 if is5 else 240
+    use_sess = (asset_type != "crypto")
+
+    df = fetch_candles(yf_sym, tf_min)
+    if len(df) < 120:
+        print(f"[{disp_name} {tf_label}] Not enough candles ({len(df)}).")
+        return state
+
+    df["atr14"] = compute_atr(df, 14)
+    df["ema"] = df["Close"].ewm(span=EMA_LEN, adjust=False).mean()
+    df["pb_ema"] = df["Close"].ewm(span=PB_LEN, adjust=False).mean()
+    df["adx"] = compute_adx(df, 14)
+    df["tLine"], df["tDir"] = compute_ratchet_trail(df, ATR_LEN, atr_mult)
+
+    df_htf = resample_htf(df, htf_rule)
+    _, h_dir = compute_ratchet_trail(df_htf, ATR_LEN, atr_mult)
+    df["hDir"] = h_dir.shift(1).reindex(df.index, method="ffill")
+
+    df_lock = fetch_candles(yf_sym, lock_min)
+    if not df_lock.empty:
+        _, l_dir = compute_ratchet_trail(df_lock, ATR_LEN, atr_mult)
+        df["lockDir"] = l_dir.shift(1).reindex(df.index, method="ffill")
+    else:
+        df["lockDir"] = 0
+
+    rng = (df["High"] - df["Low"]).replace(0, np.nan)
+    clv = (((df["Close"] - df["Low"]) - (df["High"] - df["Close"])) / rng).fillna(0.0)
+    vol = df["Volume"].fillna(0.0)
+    df["delta"] = pd.Series(clv * np.where(vol > 0, vol, 1.0), index=df.index).ewm(span=DELTA_LEN, adjust=False).mean()
+    df["volAvg"] = vol.rolling(VOL_LEN).mean()
+
+    n = len(df)
+    sweep_hi, sweep_lo, sr_hi, sr_lo = [], [], [], []
+    last_ph, last_pl, ms_trend = np.nan, np.nan, 0
+    prev_sph, prev_spl = np.nan, np.nan
+    dbl_top_bar, dbl_bot_bar = -999, -999
+
+    highs, lows, opens, closes = df["High"].values, df["Low"].values, df["Open"].values, df["Close"].values
+    atrs, emas, pb_emas, adxs = df["atr14"].values, df["ema"].values, df["pb_ema"].values, df["adx"].values
+    t_lines, t_dirs, h_dirs, lock_dirs = df["tLine"].values, df["tDir"].values, df["hDir"].values, df["lockDir"].values
+    deltas, vols, vol_avgs, times = df["delta"].values, vol.values, df["volAvg"].values, df.index
+
+    pos = state.get("pos", 0)
+    entry, sl, risk = state.get("entry", 0.0), state.get("sl", 0.0), state.get("risk", 0.0)
+    tp1, tp2, tp3 = state.get("tp1", 0.0), state.get("tp2", 0.0), state.get("tp3", 0.0)
+    hits, banked = state.get("hits", 0), state.get("banked", 0.0)
+    lots, sent_sl = state.get("lots", "-"), state.get("sent_sl", 0.0)
+    last_sig, armed, re_used = state.get("last_sig", 0), state.get("armed", 0), state.get("re_used", False)
+    bars_since_entry, bars_since_arm = state.get("bars_since_entry", 999), state.get("bars_since_arm", 999)
+    last_processed_ts = state.get("last_processed_ts", "")
+
+    for i in range(max(EMA_LEN, VOL_LEN, 20), n):
+        is_latest = (i == n - 1)
+        bar_ts = times[i].isoformat()
+        if is_latest and bar_ts == last_processed_ts:
+            print(f"[{disp_name} {tf_label}] Bar {bar_ts} already processed.")
+            return state
+
+        s_hi = False
+        for lv in sweep_hi[:]:
+            if highs[i] > lv:
+                sweep_hi.remove(lv)
+                if opens[i] <= lv and closes[i] < lv:
+                    s_hi = True
+        s_lo = False
+        for lv in sweep_lo[:]:
+            if lows[i] < lv:
+                sweep_lo.remove(lv)
+                if opens[i] >= lv and closes[i] > lv:
+                    s_lo = True
+
+        sph, spl = np.nan, np.nan
+        if i >= 2 * SWEEP_LEN:
+            c = i - SWEEP_LEN
+            wh = highs[c - SWEEP_LEN : i + 1]
+            if highs[c] == np.max(wh) and np.sum(wh == highs[c]) == 1:
+                sph = highs[c]
+                sweep_hi.append(sph)
+                if len(sweep_hi) > 50: sweep_hi.pop(0)
+            wl = lows[c - SWEEP_LEN : i + 1]
+            if lows[c] == np.min(wl) and np.sum(wl == lows[c]) == 1:
+                spl = lows[c]
+                sweep_lo.append(spl)
+                if len(sweep_lo) > 50: sweep_lo.pop(0)
+
+        if i >= 2 * MS_LEN:
+            c = i - MS_LEN
+            if highs[c] == np.max(highs[c - MS_LEN : i + 1]): last_ph = highs[c]
+            if lows[c] == np.min(lows[c - MS_LEN : i + 1]): last_pl = lows[c]
+        if not np.isnan(last_ph) and closes[i] > last_ph:
+            ms_trend, last_ph = 1, np.nan
+        if not np.isnan(last_pl) and closes[i] < last_pl:
+            ms_trend, last_pl = -1, np.nan
+
+        if not np.isnan(sph):
+            if not np.isnan(prev_sph) and abs(sph - prev_sph) <= DBL_TOL * atrs[i]: dbl_top_bar = i
+            prev_sph = sph
+        if not np.isnan(spl):
+            if not np.isnan(prev_spl) and abs(spl - prev_spl) <= DBL_TOL * atrs[i]: dbl_bot_bar = i
+            prev_spl = spl
+        dbl_top, dbl_bot = (i - dbl_top_bar) <= DBL_LIFE, (i - dbl_bot_bar) <= DBL_LIFE
+
+        room_up, room_dn = True, True
+        for lv in sr_hi[:]:
+            if closes[i] > lv: sr_hi.remove(lv)
+            elif abs(lv - closes[i]) < SR_DIST * atrs[i]: room_up = False
+        for lv in sr_lo[:]:
+            if closes[i] < lv: sr_lo.remove(lv)
+            elif abs(lv - closes[i]) < SR_DIST * atrs[i]: room_dn = False
+        if i >= 2 * SR_LEN:
+            c = i - SR_LEN
+            if highs[c] == np.max(highs[c - SR_LEN : i + 1]):
+                sr_hi.append(highs[c])
+                if len(sr_hi) > 30: sr_hi.pop(0)
+            if lows[c] == np.min(lows[c - SR_LEN : i + 1]):
+                sr_lo.append(lows[c])
+                if len(sr_lo) > 30: sr_lo.pop(0)
+
+        if not is_latest:
+            continue
+
+        bars_since_entry += 1
+        bars_since_arm += 1
+        lagos_dt = times[i].astimezone(ZoneInfo("Africa/Lagos"))
+        filters_ok = (adxs[i] >= adx_min) and (abs(closes[i] - emas[i]) <= max_dist * atrs[i]) and ((highs[i] - lows[i]) <= atrs[i - 1] * HUGE_MULT) and ((not use_sess) or (9 <= lagos_dt.hour < 18))
+        allow_l = (not USE_SR or room_up) and (not USE_LOCK or lock_dirs[i] == 1)
+        allow_s = (not USE_SR or room_dn) and (not USE_LOCK or lock_dirs[i] == -1)
+
+        vol_ok = vol_avgs[i] > 0 and vols[i] > vol_avgs[i]
+        score_l = (1 if h_dirs[i] == 1 else 0) + (1 if ms_trend == 1 else 0) + (1 if closes[i] > emas[i] else 0) + (1 if deltas[i] > 0 else 0) + (1 if vol_ok else 0) + (1 if dbl_bot else 0)
+        score_s = (1 if h_dirs[i] == -1 else 0) + (1 if ms_trend == -1 else 0) + (1 if closes[i] < emas[i] else 0) + (1 if deltas[i] < 0 else 0) + (1 if vol_ok else 0) + (1 if dbl_top else 0)
+
+        use_flip, use_sweep = (MODE != "Liquidity sweep"), (MODE != "Trend flip")
+        raw_l = (use_flip and (t_dirs[i] == 1 if ONE_PER_TREND else (t_dirs[i] == 1 and t_dirs[i - 1] == -1))) or (use_sweep and s_lo)
+        raw_s = (use_flip and (t_dirs[i] == -1 if ONE_PER_TREND else (t_dirs[i] == -1 and t_dirs[i - 1] == 1))) or (use_sweep and s_hi)
+        hold = GAP_SKIP and (asset_type != "crypto") and ((times[i] - times[i - 1]).total_seconds() > (tf_min * 60 + 1800))
+
+        if last_sig != 0 and t_dirs[i] != t_dirs[i - 1] and t_dirs[i] == -last_sig:
+            last_sig = 0
+
+        ready = filters_ok and (not hold) and (bars_since_entry > cooldown)
+        sig_l = ready and raw_l and (not raw_s) and (score_l >= min_score) and allow_l and (not ONE_PER_TREND or last_sig != 1)
+        sig_s = ready and raw_s and (not raw_l) and (score_s >= min_score) and allow_s and (not ONE_PER_TREND or last_sig != -1)
+
+        ev_buy = ev_sell = ev_tp1 = ev_tp2 = ev_tp3 = ev_sl = ev_be = ev_flip = False
+
+        if pos != 0 and bars_since_entry > 0:
+            if (lows[i] <= sl) if pos == 1 else (highs[i] >= sl):
+                ev_be = USE_BE and hits > 0
+                ev_sl = not ev_be
+                if USE_RE and (not re_used) and t_dirs[i] == pos:
+                    armed, bars_since_arm = pos, 0
+                pos = 0
+            else:
+                best = highs[i] if pos == 1 else lows[i]
+                if hits == 0 and pos * (best - tp1) >= 0:
+                    hits, banked, ev_tp1 = 1, banked + rr1 / 3.0, True
+                    if USE_BE: sl = entry
+                if hits == 1 and pos * (best - tp2) >= 0:
+                    hits, banked, ev_tp2 = 2, banked + rr2 / 3.0, True
+                if hits == 2 and pos * (best - tp3) >= 0:
+                    hits, banked, ev_tp3, pos = 3, banked + rr3 / 3.0, True, 0
+
+        if USE_TRAIL_SL and pos != 0 and hits >= 2:
+            cand = closes[i] - pos * TRAIL_MULT * atrs[i]
+            if pos == 1:
+                sl = max(sl, round_mintick(min(max(cand, tp1), closes[i] - mintick), mintick))
+            else:
+                sl = min(sl, round_mintick(max(min(cand, tp1), closes[i] + mintick), mintick))
+
+        if t_dirs[i] != t_dirs[i - 1]:
+            re_used, armed = False, 0
+
+        if REV_EXIT and ONE_PER_TREND and MODE == "Trend flip" and pos != 0 and t_dirs[i] != t_dirs[i - 1] and t_dirs[i] == -pos:
+            ev_flip, pos = True, 0
+
+        can_re = ready and pos == 0 and armed != 0 and t_dirs[i] == armed and bars_since_arm > 0
+        re_l = can_re and armed == 1 and lows[i] <= pb_emas[i] and closes[i] > pb_emas[i] and closes[i] > opens[i] and score_l >= min_score and allow_l
+        re_s = can_re and armed == -1 and highs[i] >= pb_emas[i] and closes[i] < pb_emas[i] and closes[i] < opens[i] and score_s >= min_score and allow_s
+
+        want = 1 if sig_l else (-1 if sig_s else (1 if re_l else (-1 if re_s else 0)))
+        is_re = (not sig_l) and (not sig_s) and (re_l or re_s)
+
+        if want != 0:
+            stop_ref = (lows[i] - SL_BUF * atrs[i] if (s_lo and use_sweep) else t_lines[i]) if want == 1 else (highs[i] + SL_BUF * atrs[i] if (s_hi and use_sweep) else t_lines[i])
