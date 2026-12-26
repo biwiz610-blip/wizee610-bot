@@ -42,23 +42,23 @@
   },
   "BTCUSD": {
     "5m": {
-      "pos": 0,
-      "entry": 49731.8984375,
-      "sl": 49959.48,
-      "risk": 227.58,
-      "tp1": 49959.4784375,
-      "tp2": 50073.2684375,
-      "tp3": 50300.8484375,
-      "hits": 2,
-      "banked": 0.8333333333333333,
-      "lots": "0.04",
-      "sent_sl": 49959.48,
-      "last_sig": 1,
-      "armed": 1,
+      "pos": -1,
+      "entry": 48901.171875,
+      "sl": 48968.921875,
+      "risk": 67.75,
+      "tp1": 48833.421875,
+      "tp2": 48799.546875,
+      "tp3": 48731.796875,
+      "hits": 0,
+      "banked": 0.0,
+      "lots": "0.14",
+      "sent_sl": 48968.921875,
+      "last_sig": -1,
+      "armed": 0,
       "re_used": false,
-      "bars_since_entry": 19,
-      "bars_since_arm": 17,
-      "last_processed_ts": "2026-12-26T09:55:00+00:00"
+      "bars_since_entry": 0,
+      "bars_since_arm": 18,
+      "last_processed_ts": "2026-12-26T10:25:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -75,9 +75,9 @@
       "last_sig": 1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 17,
-      "bars_since_arm": 1049,
-      "last_processed_ts": "2026-12-26T09:45:00+00:00"
+      "bars_since_entry": 18,
+      "bars_since_arm": 1050,
+      "last_processed_ts": "2026-12-26T10:15:00+00:00"
     }
   },
   "EURUSD": {
