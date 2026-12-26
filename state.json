@@ -56,9 +56,9 @@
       "last_sig": -1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 21,
-      "bars_since_arm": 39,
-      "last_processed_ts": "2026-12-26T21:10:00+00:00"
+      "bars_since_entry": 22,
+      "bars_since_arm": 40,
+      "last_processed_ts": "2026-12-26T21:35:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -72,12 +72,12 @@
       "banked": 0.0,
       "lots": "0.02",
       "sent_sl": 49487.42140625,
-      "last_sig": 1,
+      "last_sig": 0,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 39,
-      "bars_since_arm": 1071,
-      "last_processed_ts": "2026-12-26T21:00:00+00:00"
+      "bars_since_entry": 40,
+      "bars_since_arm": 1072,
+      "last_processed_ts": "2026-12-26T21:15:00+00:00"
     }
   },
   "EURUSD": {
