@@ -56,28 +56,28 @@
       "last_sig": 1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 11,
-      "bars_since_arm": 78,
-      "last_processed_ts": "2026-12-27T20:10:00+00:00"
+      "bars_since_entry": 12,
+      "bars_since_arm": 79,
+      "last_processed_ts": "2026-12-27T20:45:00+00:00"
     },
     "15m": {
       "pos": 1,
       "entry": 49896.671875,
-      "sl": 49554.641875,
+      "sl": 49896.671875,
       "risk": 342.03,
       "tp1": 50238.701875,
       "tp2": 50409.716875,
       "tp3": 50751.746875,
-      "hits": 0,
-      "banked": 0.0,
+      "hits": 1,
+      "banked": 0.3333333333333333,
       "lots": "0.02",
       "sent_sl": 49554.641875,
       "last_sig": 1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 6,
-      "bars_since_arm": 1110,
-      "last_processed_ts": "2026-12-27T20:00:00+00:00"
+      "bars_since_entry": 7,
+      "bars_since_arm": 1111,
+      "last_processed_ts": "2026-12-27T20:30:00+00:00"
     }
   },
   "EURUSD": {
