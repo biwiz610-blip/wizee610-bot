@@ -42,7 +42,7 @@
   },
   "BTCUSD": {
     "5m": {
-      "pos": 1,
+      "pos": 0,
       "entry": 49923.421875,
       "sl": 49568.611875,
       "risk": 354.81,
@@ -56,9 +56,9 @@
       "last_sig": 1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 13,
-      "bars_since_arm": 80,
-      "last_processed_ts": "2026-12-27T21:10:00+00:00"
+      "bars_since_entry": 14,
+      "bars_since_arm": 81,
+      "last_processed_ts": "2026-12-27T21:45:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -75,9 +75,9 @@
       "last_sig": 1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 8,
-      "bars_since_arm": 1112,
-      "last_processed_ts": "2026-12-27T21:00:00+00:00"
+      "bars_since_entry": 9,
+      "bars_since_arm": 1113,
+      "last_processed_ts": "2026-12-27T21:30:00+00:00"
     }
   },
   "EURUSD": {
