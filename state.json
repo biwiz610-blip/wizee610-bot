@@ -56,9 +56,9 @@
       "last_sig": -1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 50,
-      "bars_since_arm": 45,
-      "last_processed_ts": "2027-01-02T10:45:00+00:00"
+      "bars_since_entry": 51,
+      "bars_since_arm": 46,
+      "last_processed_ts": "2027-01-02T11:10:00+00:00"
     },
     "15m": {
       "pos": 0,
@@ -75,9 +75,9 @@
       "last_sig": -1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 2,
-      "bars_since_arm": 161,
-      "last_processed_ts": "2027-01-02T10:30:00+00:00"
+      "bars_since_entry": 3,
+      "bars_since_arm": 162,
+      "last_processed_ts": "2027-01-02T11:00:00+00:00"
     }
   },
   "EURUSD": {
