@@ -56,12 +56,12 @@
       "last_sig": -1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 49,
-      "bars_since_arm": 44,
-      "last_processed_ts": "2027-01-02T10:10:00+00:00"
+      "bars_since_entry": 50,
+      "bars_since_arm": 45,
+      "last_processed_ts": "2027-01-02T10:45:00+00:00"
     },
     "15m": {
-      "pos": -1,
+      "pos": 0,
       "entry": 46973.859375,
       "sl": 47132.859375,
       "risk": 159.0,
@@ -75,9 +75,9 @@
       "last_sig": -1,
       "armed": 0,
       "re_used": false,
-      "bars_since_entry": 1,
-      "bars_since_arm": 160,
-      "last_processed_ts": "2027-01-02T10:00:00+00:00"
+      "bars_since_entry": 2,
+      "bars_since_arm": 161,
+      "last_processed_ts": "2027-01-02T10:30:00+00:00"
     }
   },
   "EURUSD": {
